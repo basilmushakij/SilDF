@@ -72,7 +72,7 @@ public static class SafeView
     static string Choices { get { return Path.Combine(Pdf.DataDir, "trust.txt"); } }
 
     // A file that has changed since is a new file.
-    static string Key(string file)
+    public static string Key(string file)
     {
         var info = new FileInfo(file);
         return Pdf.Key(file) + ":" + info.LastWriteTimeUtc.Ticks + ":" + info.Length;

@@ -451,16 +451,17 @@ public partial class MainForm : Form
     void OpenRestricted(string file)
     {
         // a failure to start is shown; it never falls back to opening normally
+        string shown = SafeView.Key(file); // what the person is going to look at
         SafeView.Open(Application.ExecutablePath, file, code =>
         {
             if (code != SafeView.AskToTrust) return;
-            try { BeginInvoke((Action)(() => Guard(() => AskToTrust(file)))); }
+            try { BeginInvoke((Action)(() => Guard(() => AskToTrust(file, shown)))); }
             catch (InvalidOperationException) { } // this window is gone
         }, Handle);
     }
 
     // The restricted window can only ask for this question; the answer is given here, out of its reach.
-    void AskToTrust(string file)
+    void AskToTrust(string file, string shown)
     {
         if (!File.Exists(file)) return;
         Restore();
@@ -469,7 +470,9 @@ public partial class MainForm : Form
         var answer = MessageBox.Show(this, Path.GetFileName(file) + "\n\n" + L.T("เชื่อถือไฟล์นี้และเปิดแบบปกติใช่ไหม\n\nใช้เครื่องมือได้ทุกอย่าง แต่จะไม่มีการป้องกันของโหมดปลอดภัย เลือกใช่เมื่อรู้จักคนส่งเท่านั้น",
             "Trust this file and open it normally?\n\nEvery tool will work, without the protection of safe view. Choose Yes only if you know the sender."),
             Brand.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
-        if (answer != DialogResult.Yes) { OpenRestricted(file); return; }
+        // no window is started again by itself, so a harmful file cannot keep this question coming back
+        if (answer != DialogResult.Yes) { View.ShowToast(L.T("ไม่ได้เปิด ถ้าจะอ่านแบบปลอดภัย เปิดไฟล์อีกครั้ง", "Not opened. Open the file again to read it safely")); return; }
+        if (SafeView.Key(file) != shown) { View.ShowToast(L.T("ไฟล์ถูกเปลี่ยนหลังจากที่ดู เปิดใหม่อีกครั้ง", "The file changed after you looked at it. Open it again")); return; }
         SafeView.Remember(file, false);
         Receive(file);
     }
