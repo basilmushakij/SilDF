@@ -87,7 +87,7 @@ static class Mcp
             Tool("pdf_info", "Page count of a PDF.", new[] { "path" }, "path", path),
             Tool("pdf_read_text", "Text of the pages. Scanned pages have no text.", new[] { "path" }, "path", path, "pages", pages),
             Tool("pdf_page_image", "Picture of one page. Use it to OCR scanned pages or when pdf_read_text returns nothing or garbled text: read the image yourself.", new[] { "path", "page" }, "path", path, "page", Number("1-based page")),
-            Tool("pdf_save_text", "Save text you produced (OCR result, conversion) as a new .docx, .xlsx, .txt, .md, .csv or .html file. For .xlsx, pass the table as CSV with a header row. For .docx, pass simple HTML (h1-h3, p, ul, ol, li, table, b, i).", new[] { "output", "text" }, "output", output, "text", Text("Content of the file")),
+            Tool("pdf_save_text", "Save text you produced (OCR result, conversion) as a new .docx, .xlsx, .txt, .md or .csv file. For .xlsx, pass the table as CSV with a header row. For .docx, pass simple HTML (h1-h3, p, ul, ol, li, table, b, i).", new[] { "output", "text" }, "output", output, "text", Text("Content of the file")),
             Tool("pdf_reorder_pages", "Keep the listed pages in the listed order; pages not listed are removed." + inPlace, new[] { "path", "order" }, "path", path, "order", pages),
             Tool("pdf_delete_pages", "Delete pages." + inPlace, new[] { "path", "pages" }, "path", path, "pages", pages),
             Tool("pdf_rotate_pages", "Rotate pages clockwise." + inPlace, new[] { "path", "pages", "degrees" }, "path", path, "pages", pages, "degrees", Number("90, 180 or 270")),
@@ -167,8 +167,8 @@ static class Mcp
         string output = NewFile(Required(args, "output"));
         string content = Required(args, "text");
         string kind = Path.GetExtension(output).ToLowerInvariant();
-        if (kind != ".docx" && kind != ".xlsx" && kind != ".txt" && kind != ".md" && kind != ".csv" && kind != ".html")
-            throw new ArgumentException("Output must end in .docx, .xlsx, .txt, .md, .csv or .html");
+        if (kind != ".docx" && kind != ".xlsx" && kind != ".txt" && kind != ".md" && kind != ".csv")
+            throw new ArgumentException("Output must end in .docx, .xlsx, .txt, .md or .csv");
         if (kind == ".docx")
         {
             Docx.Save(content, output);

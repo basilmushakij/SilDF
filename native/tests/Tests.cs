@@ -415,6 +415,14 @@ static class Tests
                 foreach (var entry in zip.Entries) using (var part = entry.Open()) new System.Xml.XmlDocument().Load(part);
             }
             Check(Throws(() => Xlsx.Save("a", excel)), "an Excel file never overwrites");
+            Check(Xlsx.SafeCsv("n\n\"x;=1+1\"\n").Contains("\"x;'=1+1\""), "a formula behind another separator is defused");
+            string fence = Path.Combine(dir, "fence"), away = Path.Combine(dir, "away");
+            Directory.CreateDirectory(fence);
+            Directory.CreateDirectory(away);
+            using (var link = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c mklink /J \"" + Path.Combine(fence, "door") + "\" \"" + away + "\"") { UseShellExecute = false, CreateNoWindow = true })) link.WaitForExit();
+            Check(Directory.Exists(Path.Combine(fence, "door")) && Throws(() => Guardrail.Check(Path.Combine(fence, "door", "x.txt"), fence)), "a junction cannot lead out of the task folder");
+            Check(!Throws(() => Guardrail.Check(Path.Combine(fence, "new", "x.txt"), fence)), "new files inside the task folder are allowed");
+            Directory.Delete(Path.Combine(fence, "door"));
             if (args.Length > 0) File.Copy(excel, Path.Combine(args[0], "table.xlsx"), true);
             string request = AiTasks.TablePrompt(doc, "Name\r\nAmount, Date", false, false);
             Check(request.Contains("- Name") && request.Contains("- Date") && request.Contains("-data.xlsx") && AiForm.Arguments(AiTasks.Table, "c.json").Contains("save_text"), "the table request lists the columns asked for");
