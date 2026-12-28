@@ -444,8 +444,49 @@ public partial class MainForm : Form
             safe = answer == DialogResult.Yes;
             SafeView.Remember(file, safe.Value);
         }
-        if (safe.Value) SafeView.Open(Application.ExecutablePath, file); // a failure is shown; never falls back to normal
+        if (safe.Value) OpenRestricted(file);
         return safe.Value;
+    }
+
+    void OpenRestricted(string file)
+    {
+        // a failure to start is shown; it never falls back to opening normally
+        SafeView.Open(Application.ExecutablePath, file, code =>
+        {
+            if (code != SafeView.AskToTrust) return;
+            try { BeginInvoke((Action)(() => Guard(() => AskToTrust(file)))); }
+            catch (InvalidOperationException) { } // this window is gone
+        }, Handle);
+    }
+
+    // The restricted window can only ask for this question; the answer is given here, out of its reach.
+    void AskToTrust(string file)
+    {
+        if (!File.Exists(file)) return;
+        Restore();
+        TopMost = true; // another program was in front
+        TopMost = false;
+        var answer = MessageBox.Show(this, Path.GetFileName(file) + "\n\n" + L.T("เชื่อถือไฟล์นี้และเปิดแบบปกติใช่ไหม\n\nใช้เครื่องมือได้ทุกอย่าง แต่จะไม่มีการป้องกันของโหมดปลอดภัย เลือกใช่เมื่อรู้จักคนส่งเท่านั้น",
+            "Trust this file and open it normally?\n\nEvery tool will work, without the protection of safe view. Choose Yes only if you know the sender."),
+            Brand.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+        if (answer != DialogResult.Yes) { OpenRestricted(file); return; }
+        SafeView.Remember(file, false);
+        Receive(file);
+    }
+
+    bool trustAsked;
+
+    // In the restricted window: close and let the normal program put the question.
+    void RequestTrust()
+    {
+        long parent;
+        if (!long.TryParse(Environment.GetEnvironmentVariable("PDFREADER_PARENT"), out parent) || !SafeView.IsWindow(new IntPtr(parent)))
+        {
+            View.ShowToast(L.T("SilDF ถูกปิดไปแล้ว เปิดไฟล์นี้ใหม่แล้วกดอีกครั้ง", "SilDF was closed. Open the file again, then press this"));
+            return;
+        }
+        trustAsked = true;
+        Close();
     }
 
     // The restricted window only reads: nothing that writes, prints, opens other files or calls out.
@@ -459,7 +500,8 @@ public partial class MainForm : Form
             var buttons = bar as FlowLayoutPanel;
             if (buttons == null) continue;
             for (int i = 1; i < buttons.Controls.Count; i++) buttons.Controls[i].Visible = false; // keeps the sidebar button
-            buttons.Controls.Add(new Label { Text = L.T("โหมดปลอดภัย · อ่านได้อย่างเดียว", "Safe view · read only"), AutoSize = true, ForeColor = Theme.Draft, Margin = new Padding(Theme.S(12), Theme.S(9), 0, 0) });
+            buttons.Controls.Add(new Label { Text = L.T("โหมดปลอดภัย · อ่านได้อย่างเดียว", "Safe view · read only"), AutoSize = true, ForeColor = Theme.Draft, Margin = new Padding(Theme.S(12), Theme.S(9), Theme.S(12), 0) });
+            buttons.Controls.Add(Button("\uE73E", L.T("เชื่อถือไฟล์นี้", "Trust this file"), L.T("เปิดแบบปกติเพื่อใช้เครื่องมือ", "Open normally to use the tools"), RequestTrust));
         }
     }
 
@@ -850,6 +892,7 @@ public partial class MainForm : Form
                 if (reader.TabCount == 0) reader.Close();
             };
             Application.Run(reader);
+            if (reader.trustAsked) Environment.ExitCode = SafeView.AskToTrust;
             return;
         }
         string file = args.Length > 0 ? Path.GetFullPath(args[0]) : "";

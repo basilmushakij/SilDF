@@ -483,6 +483,10 @@ static class Tests
             System.Diagnostics.Process.GetProcessById(SafeView.Launch(cmd, "/c ping -n 3 127.0.0.1 >nul & echo x> \"" + allowed + "\"")).WaitForExit(20000);
             Check(File.Exists(allowed), "it did run, and can write only the low folder");
             File.Delete(allowed);
+            var ended = new System.Threading.ManualResetEvent(false);
+            int exit = 0;
+            SafeView.Launch(cmd, "/c exit " + SafeView.AskToTrust, code => { exit = code; ended.Set(); });
+            Check(ended.WaitOne(20000) && exit == SafeView.AskToTrust, "the request to trust reaches the normal program");
             Check(!AiForm.Arguments(0, "c.json").Contains("save_text") && AiForm.Arguments(1, "c.json").Contains("save_text") && AiForm.Arguments(2, "c.json").Contains("--strict-mcp-config"), "AI tasks get only what they need");
             Check(Throws(() => Guardrail.Check(@"C:\other\x.pdf", dir)) && Throws(() => Guardrail.Check(@"\\host\share\x.pdf", null)) && Throws(() => Guardrail.Check(dir + @"-next\x.pdf", dir)), "paths outside the chosen folder are refused");
             Guardrail.Check(Path.Combine(dir, "x.pdf"), dir);

@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using System.Text.RegularExpressions;
 using Microsoft.Win32.SafeHandles;
 
@@ -13,6 +14,10 @@ using Microsoft.Win32.SafeHandles;
 public static class SafeView
 {
     public static bool Active; // this process is the restricted one
+    // a restricted process may not inspect other processes, but it can tell whether a window still exists
+    [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr window);
+    // the restricted window ends with this to say "ask the person whether to trust the file"
+    public const int AskToTrust = 86;
 
     // ---- did the file come from the internet? ----
 
@@ -125,11 +130,13 @@ public static class SafeView
     static extern bool CreateProcessAsUser(IntPtr token, string program, StringBuilder command, IntPtr process, IntPtr thread, bool inherit, uint flags, IntPtr environment, string folder, ref Startup startup, out Started started);
     [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+    [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
+    [DllImport("kernel32.dll")] static extern bool GetExitCodeProcess(IntPtr handle, out uint code);
     [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr memory);
 
     // Starts a program at low integrity and gives back its process id. Throws if Windows refuses,
     // so a doubtful file is never opened unprotected by accident.
-    public static int Launch(string program, string arguments)
+    public static int Launch(string program, string arguments, Action<int> ended = null)
     {
         IntPtr token = IntPtr.Zero, low = IntPtr.Zero, sid = IntPtr.Zero;
         try
@@ -146,7 +153,19 @@ public static class SafeView
             var command = new StringBuilder("\"" + program + "\" " + arguments);
             if (!CreateProcessAsUser(low, program, command, IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero, Environment.SystemDirectory, ref startup, out started)) throw new Win32Exception();
             CloseHandle(started.Thread);
-            CloseHandle(started.Process);
+            if (ended == null) CloseHandle(started.Process);
+            else
+            {
+                IntPtr process = started.Process;
+                new Thread(() =>
+                {
+                    uint code;
+                    WaitForSingleObject(process, 0xFFFFFFFF);
+                    bool known = GetExitCodeProcess(process, out code);
+                    CloseHandle(process);
+                    if (known) ended(unchecked((int)code));
+                }) { IsBackground = true }.Start();
+            }
             return started.ProcessId;
         }
         finally
@@ -157,7 +176,7 @@ public static class SafeView
         }
     }
 
-    public static int Open(string program, string file)
+    public static int Open(string program, string file, Action<int> ended = null, IntPtr window = default(IntPtr))
     {
         // the one place a low process may write
         string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\LocalLow\SilDF");
@@ -165,11 +184,13 @@ public static class SafeView
         string before = Environment.GetEnvironmentVariable("PDFREADER_DATA");
         Environment.SetEnvironmentVariable("PDFREADER_DATA", data); // the child inherits both
         Environment.SetEnvironmentVariable("PDFREADER_LANG", L.Thai ? "th" : "en");
-        try { return Launch(program, "--safe \"" + file + "\""); }
+        Environment.SetEnvironmentVariable("PDFREADER_PARENT", window.ToInt64().ToString());
+        try { return Launch(program, "--safe \"" + file + "\"", ended); }
         finally
         {
             Environment.SetEnvironmentVariable("PDFREADER_DATA", before);
             Environment.SetEnvironmentVariable("PDFREADER_LANG", null);
+            Environment.SetEnvironmentVariable("PDFREADER_PARENT", null);
         }
     }
 }

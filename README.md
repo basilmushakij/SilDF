@@ -42,7 +42,7 @@ The download is under 4 MB, about 7 MB once extracted.
 **Extract to Excel:** type one column name per line, such as `Name` and `Score`. An example row is optional.
 Tick **One row per line** for lists like bank statements, then **Start**.
 
-**Files from the internet:** SilDF asks whether to open them in Safe view (read only). See [SECURITY.md](SECURITY.md).
+**Files from the internet:** SilDF asks whether to open them in Safe view (read only). Press **Trust this file** there to use every tool. See [SECURITY.md](SECURITY.md).
 
 To quit fully, right-click the SilDF icon near the clock and choose **Exit**.
 
