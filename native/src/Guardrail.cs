@@ -19,15 +19,18 @@ public static class Guardrail
         bool rooted = !string.IsNullOrEmpty(root);
         // refused before anything is opened, so no server is contacted
         if (!rooted && full.StartsWith("\\\\")) throw Network();
+        if (rooted && !Inside(full, Path.GetFullPath(root))) throw Outside(root);
         string real = Resolve(full);
         if (rooted)
         {
-            string inside = Resolve(Path.GetFullPath(root)).TrimEnd('\\') + "\\";
-            if (!real.StartsWith(inside, StringComparison.OrdinalIgnoreCase))
-                throw new UnauthorizedAccessException("Only files inside " + root + " can be used in this task.");
+            if (!Inside(real, Resolve(Path.GetFullPath(root)))) throw Outside(root);
         }
         else if (real.StartsWith("\\\\")) throw Network();
     }
+
+    static bool Inside(string path, string folder) { return path.StartsWith(folder.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase); }
+
+    static Exception Outside(string root) { return new UnauthorizedAccessException("Only files inside " + root + " can be used in this task."); }
 
     static Exception Network() { return new UnauthorizedAccessException("Network and device paths are not allowed."); }
 

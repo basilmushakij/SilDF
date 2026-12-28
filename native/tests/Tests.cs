@@ -416,6 +416,11 @@ static class Tests
             }
             Check(Throws(() => Xlsx.Save("a", excel)), "an Excel file never overwrites");
             Check(Xlsx.SafeCsv("n\n\"x;=1+1\"\n").Contains("\"x;'=1+1\""), "a formula behind another separator is defused");
+            string tricky = Xlsx.SafeCsv("n\n\"a;\n=1\"\n\"b;\"\"=2\"\n\" =3\"\n\"c\t=4\"\n");
+            bool live = false;
+            foreach (string piece in tricky.Split(';', '\t', '\n'))
+                if (piece.TrimStart(' ', '"', '\r').StartsWith("=")) live = true;
+            Check(!live, "no split of the CSV starts a formula");
             string fence = Path.Combine(dir, "fence"), away = Path.Combine(dir, "away");
             Directory.CreateDirectory(fence);
             Directory.CreateDirectory(away);
@@ -423,6 +428,8 @@ static class Tests
             Check(Directory.Exists(Path.Combine(fence, "door")) && Throws(() => Guardrail.Check(Path.Combine(fence, "door", "x.txt"), fence)), "a junction cannot lead out of the task folder");
             Check(!Throws(() => Guardrail.Check(Path.Combine(fence, "new", "x.txt"), fence)), "new files inside the task folder are allowed");
             Directory.Delete(Path.Combine(fence, "door"));
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            Check(Throws(() => Guardrail.Check(@"\\192.0.2.1\share\x.pdf", fence)) && watch.ElapsedMilliseconds < 1000, "a network path is refused without contacting the server");
             if (args.Length > 0) File.Copy(excel, Path.Combine(args[0], "table.xlsx"), true);
             string request = AiTasks.TablePrompt(doc, "Name\r\nAmount, Date", false, false);
             Check(request.Contains("- Name") && request.Contains("- Date") && request.Contains("-data.xlsx") && AiForm.Arguments(AiTasks.Table, "c.json").Contains("save_text"), "the table request lists the columns asked for");

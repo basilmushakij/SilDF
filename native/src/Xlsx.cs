@@ -63,9 +63,11 @@ public static class Xlsx
             for (int i = 0; i < row.Count; i++)
             {
                 string v = row[i];
-                if (v.Length > 0 && "=+-@\t\r".IndexOf(v[0]) >= 0 && !IsAmount(v, out number)) v = "'" + v;
-                // Excel may split on ; or tab (it follows the Windows list separator)
-                v = Regex.Replace(v, @"([;\t] *)(?=[=+\-@])", "$1'");
+                // line breaks and tabs could start a new cell in another reading of the file
+                v = Regex.Replace(v, @"[\r\n\t]+", " ");
+                if (Regex.IsMatch(v, @"^[\s""]*[=+\-@]") && !IsAmount(v, out number)) v = "'" + v;
+                // Excel may split on ; (it follows the Windows list separator)
+                v = Regex.Replace(v, @"(;[\s""]*)(?=[=+\-@])", "$1'");
                 if (i > 0) s.Append(',');
                 s.Append('"').Append(v.Replace("\"", "\"\"")).Append('"');
             }
