@@ -396,6 +396,7 @@ public partial class MainForm : Form
             return;
         }
         string stamp = Stamp(shown);
+        if (!SafeView.Active && shown == original && OpenedSafely(original)) return;
         while (true)
         {
             try { next = Pdf.Open(shown, secret); break; }
@@ -423,6 +424,40 @@ public partial class MainForm : Form
         {
             View.GoToPage(place);
             View.ShowToast(L.T("อ่านต่อจากหน้า ", "Resumed at page ") + (place + 1) + L.T(" · กด Home เพื่อไปหน้าแรก", " · press Home for the first page"));
+        }
+    }
+
+    // True when the file was handed to the restricted window (or the person cancelled).
+    bool OpenedSafely(string file)
+    {
+        if (!File.Exists(file) || !SafeView.FromInternet(file)) return false;
+        bool? safe = SafeView.Remembered(file);
+        if (safe == null)
+        {
+            var answer = MessageBox.Show(this, Path.GetFileName(file) + "\n\n"
+                + L.T("ไฟล์นี้มาจากอินเทอร์เน็ต เปิดแบบปลอดภัยไหม\n\nใช่ = อ่านได้อย่างเดียว ไฟล์อันตรายจะแก้ไฟล์ในเครื่องไม่ได้ (แนะนำถ้าไม่รู้จักคนส่ง)\nไม่ = เปิดตามปกติ ใช้ได้ทุกเครื่องมือ\n\nจะถามครั้งเดียวต่อไฟล์",
+                    "This file came from the internet. Open it safely?\n\nYes = read only; a harmful file cannot change your files (choose this if you do not know the sender)\nNo = open normally, with every tool\n\nYou are asked once per file"),
+                Brand.Name, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+            if (answer == DialogResult.Cancel) return true;
+            safe = answer == DialogResult.Yes;
+            SafeView.Remember(file, safe.Value);
+        }
+        if (safe.Value) SafeView.Open(Application.ExecutablePath, file); // a failure is shown; never falls back to normal
+        return safe.Value;
+    }
+
+    // The restricted window only reads: nothing that writes, prints, opens other files or calls out.
+    void LimitToReading()
+    {
+        AllowDrop = false;
+        nav.Visible = false;
+        body.Padding = new Padding(Theme.S(8), 0, Theme.S(8), Theme.S(8));
+        foreach (Control bar in top.Controls)
+        {
+            var buttons = bar as FlowLayoutPanel;
+            if (buttons == null) continue;
+            for (int i = 1; i < buttons.Controls.Count; i++) buttons.Controls[i].Visible = false; // keeps the sidebar button
+            buttons.Controls.Add(new Label { Text = L.T("โหมดปลอดภัย · อ่านได้อย่างเดียว", "Safe view · read only"), AutoSize = true, ForeColor = Theme.Draft, Margin = new Padding(Theme.S(12), Theme.S(9), 0, 0) });
         }
     }
 
@@ -650,8 +685,11 @@ public partial class MainForm : Form
 
     protected override bool ProcessCmdKey(ref Message message, Keys key)
     {
+        if (SafeView.Active && (key == (Keys.Control | Keys.O) || key == (Keys.Control | Keys.T) || key == (Keys.Control | Keys.Shift | Keys.T))) return true;
         if (key == (Keys.Control | Keys.O) || key == (Keys.Control | Keys.T)) { Guard(AskOpen); return true; }
         if (key == (Keys.Control | Keys.Shift | Keys.T)) { Guard(ReopenClosed); return true; }
+        if (SafeView.Active && (key == (Keys.Control | Keys.O) || key == (Keys.Control | Keys.T) || key == (Keys.Control | Keys.Shift | Keys.T) || key == (Keys.Control | Keys.P))) return true;
+        if (SafeView.Active && key == (Keys.Control | Keys.W)) { Close(); return true; }
         if (doc == IntPtr.Zero) return base.ProcessCmdKey(ref message, key);
         if (key == (Keys.Control | Keys.W)) { Guard(() => CloseTab(active)); return true; }
         if (key == (Keys.Control | Keys.Tab)) { Guard(() => Activate((active + 1) % tabs.Count)); return true; }
@@ -718,7 +756,10 @@ public partial class MainForm : Form
         {
             string next = incoming.Dequeue();
             Restore();
-            if (next.Length > 0) Guard(() => OpenFile(next));
+            if (next.Length == 0) continue;
+            // the sender may have removed it already: a passing note is enough, not a box to close
+            if (File.Exists(next)) Guard(() => OpenFile(next));
+            else View.ShowToast(L.T("ไฟล์ถูกย้ายหรือลบไปแล้ว: ", "The file has been moved or deleted: ") + Path.GetFileName(next));
         }
     }
 
@@ -777,6 +818,22 @@ public partial class MainForm : Form
             catch (ArgumentException) { } // already gone
             reopen = args.Skip(2).ToList();
             args = new string[0];
+        }
+        if (args.Length == 2 && args[0] == "--safe")
+        {
+            // a window of its own: no tray, no hand-over, closes for good
+            SafeView.Active = true;
+            Setup();
+            var reader = new MainForm();
+            reader.LimitToReading();
+            string doubtful = Path.GetFullPath(args[1]);
+            reader.Shown += (s, e) =>
+            {
+                reader.Guard(() => reader.OpenFile(doubtful));
+                if (reader.TabCount == 0) reader.Close();
+            };
+            Application.Run(reader);
+            return;
         }
         string file = args.Length > 0 ? Path.GetFullPath(args[0]) : "";
         if (!Instance.IsFirst())

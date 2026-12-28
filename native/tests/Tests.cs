@@ -456,6 +456,24 @@ static class Tests
                 }
             if (args.Length > 0)
                 using (var form = new AiForm(AiTasks.Table, doc)) { form.Show(); Application.DoEvents(); Shot(form, Path.Combine(args[0], "table-form.png")); }
+            string marked = Path.Combine(dir, "from-web.pdf");
+            File.Copy(doc, marked);
+            Check(!SafeView.FromInternet(marked), "a local file carries no internet mark");
+            using (var mark = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c (echo [ZoneTransfer]& echo ZoneId=3)> \"" + marked + ":Zone.Identifier\"") { UseShellExecute = false, CreateNoWindow = true })) mark.WaitForExit();
+            Check(SafeView.FromInternet(marked), "a downloaded file is recognised");
+            Check(SafeView.Remembered(marked) == null, "not asked about yet");
+            SafeView.Remember(marked, true);
+            Check(SafeView.Remembered(marked) == true, "the answer is remembered");
+            File.AppendAllText(marked, " ");
+            Check(SafeView.Remembered(marked) == null, "a changed file is asked about again");
+            // Windows itself must stop the restricted process from writing into an ordinary folder
+            string probe = Path.Combine(dir, "probe.txt"), cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+            System.Diagnostics.Process.GetProcessById(SafeView.Launch(cmd, "/c ping -n 3 127.0.0.1 >nul & echo x> \"" + probe + "\"")).WaitForExit(20000);
+            Check(!File.Exists(probe), "the restricted process cannot write the person's files");
+            string allowed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\LocalLow\sildf-probe.txt");
+            System.Diagnostics.Process.GetProcessById(SafeView.Launch(cmd, "/c ping -n 3 127.0.0.1 >nul & echo x> \"" + allowed + "\"")).WaitForExit(20000);
+            Check(File.Exists(allowed), "it did run, and can write only the low folder");
+            File.Delete(allowed);
             Check(!AiForm.Arguments(0, "c.json").Contains("save_text") && AiForm.Arguments(1, "c.json").Contains("save_text") && AiForm.Arguments(2, "c.json").Contains("--strict-mcp-config"), "AI tasks get only what they need");
             Check(Throws(() => Guardrail.Check(@"C:\other\x.pdf", dir)) && Throws(() => Guardrail.Check(@"\\host\share\x.pdf", null)) && Throws(() => Guardrail.Check(dir + @"-next\x.pdf", dir)), "paths outside the chosen folder are refused");
             Guardrail.Check(Path.Combine(dir, "x.pdf"), dir);

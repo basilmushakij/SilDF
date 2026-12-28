@@ -11,6 +11,8 @@ public static class L
 
     static bool Read()
     {
+        string passed = Environment.GetEnvironmentVariable("PDFREADER_LANG"); // for the safe view window
+        if (passed == "th" || passed == "en") return passed == "th";
         try
         {
             if (File.Exists(Setting)) return File.ReadAllText(Setting) == "th";
