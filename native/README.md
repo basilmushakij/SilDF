@@ -58,7 +58,7 @@ C# + PDFium คอมไพล์ด้วยคอมไพเลอร์ท�
 src/     Pdfium.cs (ไฟล์ PDF และสำเนาแก้ไข)  PageView.cs (แสดงหน้า)  MainForm.cs  Organizer.cs  Dialogs.cs  Instance.cs  Theme.cs
 mcp/     Mcp.cs  (MCP server)
 tests/   Tests.cs  (รันด้วย test.bat)
-lib/     pdfium.dll เวอร์ชันของโปรเจกต์นี้ (จาก pypdfium2 5.12.1)
+lib/     pdfium.dll เวอร์ชันของโปรเจกต์นี้ (จาก pypdfium2 5.16.1)
 bin/     ผลลัพธ์จากการคอมไพล์
 ```
 

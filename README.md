@@ -75,6 +75,6 @@ Nothing is sent until you press a button or ask your AI app. What the AI reads, 
 ## Notes
 
 Built with help from Claude (Anthropic).
-PDFium comes from [pypdfium2](https://github.com/pypdfium2-team/pypdfium2) 5.12.1; its licences are in `native/lib/licenses`.
+PDFium comes from [pypdfium2](https://github.com/pypdfium2-team/pypdfium2) 5.16.1; its licences are in `native/lib/licenses`.
 SilDF's own code is under the [MIT licence](LICENSE): use it, change it or build on it freely.
 Please keep the credit: the licence requires the copyright line `Copyright (c) 2026 basilmushakij` to stay in every copy.
