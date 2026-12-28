@@ -466,6 +466,10 @@ static class Tests
             File.Copy(doc, odd);
             using (var mark = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c (echo something else)> \"" + odd + ":Zone.Identifier\"") { UseShellExecute = false, CreateNoWindow = true })) mark.WaitForExit();
             Check(SafeView.FromInternet(odd), "an unreadable mark counts as from the internet");
+            using (var mark = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c (echo [ZoneTransfer]& echo ZoneId=0& echo ZoneId=3)> \"" + odd + ":Zone.Identifier\"") { UseShellExecute = false, CreateNoWindow = true })) mark.WaitForExit();
+            Check(SafeView.FromInternet(odd), "two different zones count as from the internet");
+            using (var mark = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c (echo [ZoneTransfer]& echo ZoneId=2)> \"" + odd + ":Zone.Identifier\"") { UseShellExecute = false, CreateNoWindow = true })) mark.WaitForExit();
+            Check(!SafeView.FromInternet(odd), "a trusted-site mark is not asked about");
             Check(SafeView.Remembered(marked) == null, "not asked about yet");
             SafeView.Remember(marked, true);
             Check(SafeView.Remembered(marked) == true, "the answer is remembered");

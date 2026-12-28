@@ -39,10 +39,24 @@ public static class SafeView
             {
                 var buffer = new char[4096];
                 int length = reader.ReadBlock(buffer, 0, buffer.Length);
-                return !Regex.IsMatch(new string(buffer, 0, length), @"^\s*ZoneId\s*=\s*[012]\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+                return length == buffer.Length || !LocalZone(new string(buffer, 0, length)); // longer than any real mark: ask
             }
         }
         catch (IOException) { return true; }
+    }
+
+    // True only for a mark that says, once and clearly, this computer, the local network or a trusted site.
+    static bool LocalZone(string mark)
+    {
+        bool inside = false;
+        var zones = new List<string>();
+        foreach (string raw in mark.Split('\r', '\n'))
+        {
+            string line = raw.Trim();
+            if (line.StartsWith("[")) inside = string.Equals(line, "[ZoneTransfer]", StringComparison.OrdinalIgnoreCase);
+            else if (inside && Regex.IsMatch(line, @"^ZoneId\s*=", RegexOptions.IgnoreCase)) zones.Add(line.Substring(line.IndexOf('=') + 1).Trim());
+        }
+        return zones.Count == 1 && (zones[0] == "0" || zones[0] == "1" || zones[0] == "2");
     }
 
     // From the internet and not (or no longer) cleared to be opened normally.

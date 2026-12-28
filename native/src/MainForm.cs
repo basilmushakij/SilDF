@@ -173,7 +173,7 @@ public partial class MainForm : Form
     {
         string output = AskSave(Path.GetFileNameWithoutExtension(path) + L.T(" (แก้ไข).pdf", " (edited).pdf"));
         if (output == null) return;
-        if (Stamp(Draft.Current(path)) != shownStamp)
+        if (Stamp(CurrentSource()) != shownStamp)
         {
             CheckForChange();
             View.ShowToast(L.T("ฉบับแก้ไขเพิ่งเปลี่ยน ตรวจดูก่อนแล้วกดบันทึกอีกครั้ง", "The draft just changed. Check it, then save again"));
@@ -635,13 +635,20 @@ public partial class MainForm : Form
             return dialog.ShowDialog(this) == DialogResult.OK ? dialog.FileName : null;
     }
 
+    // The file on screen, for reading it again. Not if it was swapped for an unchecked download.
+    string CurrentSource()
+    {
+        if (SafeView.Unchecked(path)) throw new IOException(L.T("ไฟล์ถูกแทนด้วยไฟล์จากอินเทอร์เน็ต ปิดแท็บแล้วเปิดใหม่", "The file was replaced by one from the internet. Close the tab and open it again"));
+        return Draft.Current(path);
+    }
+
     void Organize()
     {
         if (SafeView.Active) return;
         using (var form = new OrganizerForm(Path.GetFileNameWithoutExtension(path) + L.T(" (แก้ไข).pdf", " (edited).pdf")))
         {
-            string before = Stamp(Draft.Current(path));
-            form.Grid.Add(Draft.Current(path), password);
+            string before = Stamp(CurrentSource());
+            form.Grid.Add(CurrentSource(), password);
             form.Forbidden = path;
             Finish(form, before);
         }
@@ -654,7 +661,7 @@ public partial class MainForm : Form
         {
             if (path != null)
             {
-                form.Grid.Add(Draft.Current(path), password);
+                form.Grid.Add(CurrentSource(), password);
                 form.Forbidden = path;
             }
             form.Shown += (s, e) => form.BeginInvoke((Action)form.AddFiles);
@@ -666,7 +673,7 @@ public partial class MainForm : Form
     {
         if (form.ShowDialog(this) != DialogResult.OK) return;
         // its pages are now in the new file, unless it was edited again while the organizer was open
-        if (usedDraft != null && Stamp(Draft.Current(path)) == usedDraft) Draft.Discard(path);
+        if (usedDraft != null && Stamp(CurrentSource()) == usedDraft) Draft.Discard(path);
         OpenFile(form.Output);
         View.ShowToast(L.T("บันทึกเป็นไฟล์ใหม่แล้ว", "Saved as a new file"));
     }
@@ -676,7 +683,7 @@ public partial class MainForm : Form
         using (var dialog = new FolderBrowserDialog { Description = L.T("โฟลเดอร์ปลายทาง", "Destination folder") })
         {
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
-            string source = Draft.Current(path), folder = dialog.SelectedPath;
+            string source = CurrentSource(), folder = dialog.SelectedPath;
             if (Pdf.SplitNames(source, folder, View.PageCount).Exists(File.Exists))
             {
                 folder = Pdf.FreeName(folder, Path.GetFileNameWithoutExtension(source) + L.T(" แยกหน้า", " split pages"));

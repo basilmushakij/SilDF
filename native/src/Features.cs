@@ -65,6 +65,7 @@ public partial class MainForm
     {
         Item(menu, AiTasks.Names[task], null, doc != IntPtr.Zero, () => Guard(() =>
         {
+            CurrentSource();
             using (var form = new AiForm(task, path)) form.ShowDialog(this);
         }));
     }
@@ -74,7 +75,7 @@ public partial class MainForm
     {
         string original = path;
         // a private copy: another program cutting the real file short cannot crash a long job
-        string copy = Housekeeping.Copy(Draft.Current(original));
+        string copy = Housekeeping.Copy(CurrentSource());
         try
         {
             IntPtr own = Pdf.Open(copy, password);
