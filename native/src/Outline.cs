@@ -100,7 +100,7 @@ public partial class PageView
         string address;
         if (!LinkAt(p, out target, out address)) return;
         if (target >= 0) Jump(target);
-        else if (MessageBox.Show(this, L.T("เปิดลิงก์นี้ไหม\n\n", "Open this link?\n\n") + address, L.T("ลิงก์ในเอกสาร", "Link in document"), MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+        else if (MessageBox.Show(this, L.T("เปิดลิงก์นี้ไหม\n\n", "Open this link?\n\n") + new Uri(address).AbsoluteUri, L.T("ลิงก์ในเอกสาร", "Link in document"), MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
             try { System.Diagnostics.Process.Start(new Uri(address).AbsoluteUri); }
             catch (System.ComponentModel.Win32Exception) { ShowToast(L.T("ไม่มีโปรแกรมสำหรับเปิดลิงก์นี้", "No program can open this link")); }
     }
