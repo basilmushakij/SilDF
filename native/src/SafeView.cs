@@ -20,17 +20,33 @@ public static class SafeView
     static extern SafeFileHandle CreateFile(string name, uint access, FileShare share, IntPtr security, FileMode mode, uint flags, IntPtr template);
 
     // Browsers and mail programs leave this mark (zone 3 is the internet, 4 is restricted).
+    // Anything unclear counts as from the internet, so the person is asked.
     public static bool FromInternet(string file)
     {
-        var handle = CreateFile(file + ":Zone.Identifier", 0x80000000, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open, 0, IntPtr.Zero);
-        if (handle.IsInvalid) return false;
-        using (var reader = new StreamReader(new FileStream(handle, FileAccess.Read)))
+        // the long form keeps Windows from "tidying" the name into a different file
+        string full = Path.GetFullPath(file);
+        string exact = full.StartsWith(@"\\?\") ? full : full.StartsWith(@"\\") ? @"\\?\UNC\" + full.Substring(2) : @"\\?\" + full;
+        var handle = CreateFile(exact + ":Zone.Identifier", 0x80000000, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open, 0, IntPtr.Zero);
+        if (handle.IsInvalid)
         {
-            var buffer = new char[4096];
-            int length = reader.ReadBlock(buffer, 0, buffer.Length);
-            return Regex.IsMatch(new string(buffer, 0, length), @"^\s*ZoneId\s*=\s*[34]\s*$", RegexOptions.Multiline);
+            // no such stream, or a drive that has no streams at all
+            int error = Marshal.GetLastWin32Error();
+            return error != 2 && error != 3 && error != 123;
         }
+        try
+        {
+            using (var reader = new StreamReader(new FileStream(handle, FileAccess.Read)))
+            {
+                var buffer = new char[4096];
+                int length = reader.ReadBlock(buffer, 0, buffer.Length);
+                return !Regex.IsMatch(new string(buffer, 0, length), @"^\s*ZoneId\s*=\s*[012]\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+            }
+        }
+        catch (IOException) { return true; }
     }
+
+    // From the internet and not (or no longer) cleared to be opened normally.
+    public static bool Unchecked(string file) { return !Active && File.Exists(file) && FromInternet(file) && Remembered(file) != false; }
 
     // ---- what the person answered last time ----
 

@@ -325,6 +325,11 @@ public class OrganizerForm : DarkForm
 
     void AddOne(string file)
     {
+        if (SafeView.Unchecked(file))
+        {
+            if (MessageBox.Show(this, Path.GetFileName(file) + "\n\n" + L.T("ไฟล์นี้มาจากอินเทอร์เน็ต การจัดหน้าไม่มีโหมดปลอดภัย เพิ่มเฉพาะเมื่อรู้จักคนส่ง เพิ่มไหม", "This file came from the internet and arranging pages has no safe view. Add it only if you know the sender. Add it?"), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            SafeView.Remember(file, false);
+        }
         string password = null;
         while (true)
         {

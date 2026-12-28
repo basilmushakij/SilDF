@@ -86,6 +86,7 @@ public partial class MainForm
 
     void Print()
     {
+        if (SafeView.Active) return;
         int page = View.CurrentPage;
         WithOwnCopy((own, original) => Printing.Ask(this, own, Path.GetFileName(original), page));
     }
@@ -152,6 +153,7 @@ public partial class MainForm
 
     void PhotosToPdf()
     {
+        if (SafeView.Active) return;
         var files = new List<string>();
         using (var dialog = new OpenFileDialog { Filter = L.T("รูปภาพ|*.jpg;*.jpeg;*.png;*.bmp;*.tif;*.tiff", "Pictures|*.jpg;*.jpeg;*.png;*.bmp;*.tif;*.tiff"), Multiselect = true, Title = L.T("เลือกรูป (เรียงหน้าตามชื่อไฟล์)", "Choose pictures (pages follow file names)") })
         {

@@ -309,6 +309,7 @@ public partial class MainForm : Form
 
     void ShowConnect()
     {
+        if (SafeView.Active) return;
         using (var form = new ConnectForm()) form.ShowDialog(this);
     }
 
@@ -380,6 +381,7 @@ public partial class MainForm : Form
 
     void AskOpen()
     {
+        if (SafeView.Active) return;
         using (var dialog = new OpenFileDialog { Filter = "PDF|*.pdf" })
             if (dialog.ShowDialog(this) == DialogResult.OK) OpenFile(dialog.FileName);
     }
@@ -396,7 +398,7 @@ public partial class MainForm : Form
             return;
         }
         string stamp = Stamp(shown);
-        if (!SafeView.Active && shown == original && OpenedSafely(original)) return;
+        if (!SafeView.Active && OpenedSafely(original)) return;
         while (true)
         {
             try { next = Pdf.Open(shown, secret); break; }
@@ -562,6 +564,12 @@ public partial class MainForm : Form
         if (now == null || now == shownStamp) { pendingStamp = now; return; }
         if (now != pendingStamp) { pendingStamp = now; return; }
         if (now == failedStamp) return;
+        if (SafeView.Unchecked(path))
+        {
+            failedStamp = now;
+            View.ShowToast(L.T("ไฟล์ถูกแทนด้วยไฟล์จากอินเทอร์เน็ต ปิดแล้วเปิดใหม่", "The file was replaced by one from the internet. Close it and open it again"));
+            return;
+        }
         IntPtr next;
         try { next = Pdf.Open(shown, password); }
         catch (Exception) { failedStamp = now; return; } // still being written
@@ -629,6 +637,7 @@ public partial class MainForm : Form
 
     void Organize()
     {
+        if (SafeView.Active) return;
         using (var form = new OrganizerForm(Path.GetFileNameWithoutExtension(path) + L.T(" (แก้ไข).pdf", " (edited).pdf")))
         {
             string before = Stamp(Draft.Current(path));
@@ -640,6 +649,7 @@ public partial class MainForm : Form
 
     void MergeFiles()
     {
+        if (SafeView.Active) return;
         using (var form = new OrganizerForm(L.T("รวมไฟล์.pdf", "merged.pdf")))
         {
             if (path != null)

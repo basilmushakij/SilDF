@@ -461,6 +461,11 @@ static class Tests
             Check(!SafeView.FromInternet(marked), "a local file carries no internet mark");
             using (var mark = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c (echo [ZoneTransfer]& echo ZoneId=3)> \"" + marked + ":Zone.Identifier\"") { UseShellExecute = false, CreateNoWindow = true })) mark.WaitForExit();
             Check(SafeView.FromInternet(marked), "a downloaded file is recognised");
+            Check(SafeView.Unchecked(marked), "it is not cleared before being asked about");
+            string odd = Path.Combine(dir, "odd-mark.pdf");
+            File.Copy(doc, odd);
+            using (var mark = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c (echo something else)> \"" + odd + ":Zone.Identifier\"") { UseShellExecute = false, CreateNoWindow = true })) mark.WaitForExit();
+            Check(SafeView.FromInternet(odd), "an unreadable mark counts as from the internet");
             Check(SafeView.Remembered(marked) == null, "not asked about yet");
             SafeView.Remember(marked, true);
             Check(SafeView.Remembered(marked) == true, "the answer is remembered");

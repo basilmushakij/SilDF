@@ -51,6 +51,7 @@ public partial class MainForm
 
     void SwitchLanguage()
     {
+        if (SafeView.Active) return;
         L.Save(!L.Thai);
         var arguments = "--restart " + System.Diagnostics.Process.GetCurrentProcess().Id;
         foreach (var tab in tabs) arguments += " \"" + tab.Path + "\"";
@@ -132,8 +133,9 @@ public partial class MainForm
     // hides the frame for full screen, and brings it back
     void ShowFrame(bool on)
     {
-        titleBar.Visible = nav.Visible = on;
-        body.Padding = on ? new Padding(0, 0, Theme.S(8), Theme.S(8)) : new Padding(0);
+        titleBar.Visible = on;
+        nav.Visible = on && !SafeView.Active; // leaving full screen must not bring it back
+        body.Padding = on ? new Padding(SafeView.Active ? Theme.S(8) : 0, 0, Theme.S(8), Theme.S(8)) : new Padding(0);
         RoundCard();
     }
 
